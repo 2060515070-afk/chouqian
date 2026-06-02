@@ -1,0 +1,993 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>🎋 抽签</title>
+<style>
+:root {
+  --gold: #D4A843;
+  --gold-light: #F0C75E;
+  --gold-dark: #A67C2E;
+  --bg: #1a0a0a;
+  --card: rgba(255,255,255,0.06);
+  --card-hover: rgba(255,255,255,0.10);
+  --text: #e8e0d0;
+  --text-dim: #8a8070;
+  --red: #c0392b;
+  --green: #27ae60;
+  --radius: 16px;
+  --radius-sm: 10px;
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  background: var(--bg);
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(212,168,67,0.12) 0%, transparent 60%),
+    radial-gradient(ellipse at 80% 100%, rgba(212,168,67,0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 20% 80%, rgba(192,57,43,0.05) 0%, transparent 50%);
+  color: var(--text);
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 16px;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.container {
+  width: 100%;
+  max-width: 420px;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 40px;
+}
+
+/* ===== Header ===== */
+.header {
+  text-align: center;
+  padding: 24px 0 8px;
+}
+.header .icon {
+  font-size: 48px;
+  display: block;
+  animation: float 3s ease-in-out infinite;
+}
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.header h1 {
+  font-size: 28px;
+  font-weight: 700;
+  background: linear-gradient(135deg, var(--gold-light), var(--gold), var(--gold-dark));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-top: 4px;
+}
+.header .sub {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 2px;
+}
+
+/* ===== Card ===== */
+.card {
+  background: var(--card);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius);
+  padding: 20px;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--gold-light);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ===== Form ===== */
+.form-group {
+  margin-bottom: 16px;
+}
+.form-label {
+  display: block;
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+/* Number input */
+.num-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  background: rgba(255,255,255,0.05);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+.num-stepper button {
+  width: 48px;
+  height: 48px;
+  border: none;
+  background: rgba(255,255,255,0.05);
+  color: var(--gold-light);
+  font-size: 22px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.num-stepper button:active {
+  background: rgba(255,255,255,0.12);
+}
+.num-stepper .num-display {
+  flex: 1;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--gold-light);
+}
+
+/* Textarea */
+textarea.name-input {
+  width: 100%;
+  min-height: 100px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 15px;
+  padding: 12px;
+  resize: vertical;
+  font-family: inherit;
+  line-height: 1.6;
+}
+textarea.name-input::placeholder {
+  color: rgba(255,255,255,0.2);
+}
+textarea.name-input:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+/* Tags preview */
+.tags-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.tag {
+  background: rgba(212,168,67,0.15);
+  color: var(--gold-light);
+  padding: 6px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid rgba(212,168,67,0.25);
+}
+
+/* Primary Button */
+.btn-primary {
+  width: 100%;
+  height: 52px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(135deg, var(--gold-dark), var(--gold), var(--gold-light));
+  color: #1a0a0a;
+  font-size: 17px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+  position: relative;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-primary:active {
+  transform: scale(0.97);
+  opacity: 0.9;
+}
+.btn-primary:disabled {
+  opacity: 0.4;
+  transform: none;
+  cursor: not-allowed;
+}
+.btn-primary .shimmer {
+  position: absolute;
+  top: 0; left: -100%;
+  width: 100%; height: 100%;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+  animation: shimmer 2s infinite;
+}
+@keyframes shimmer {
+  0% { left: -100%; }
+  100% { left: 100%; }
+}
+
+/* Secondary Button */
+.btn-secondary {
+  width: 100%;
+  height: 48px;
+  border: 1px solid rgba(212,168,67,0.3);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--gold-light);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn-secondary:active {
+  background: rgba(212,168,67,0.1);
+}
+
+/* ===== Participants Grid ===== */
+.participants-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.person-card {
+  aspect-ratio: 1;
+  background: var(--card);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  position: relative;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+.person-card:active {
+  transform: scale(0.95);
+}
+.person-card.selected {
+  border-color: var(--gold) !important;
+  background: rgba(212,168,67,0.15) !important;
+  box-shadow: 0 0 20px rgba(212,168,67,0.2);
+}
+.person-card.won {
+  border-color: var(--gold-light) !important;
+  background: linear-gradient(135deg, rgba(212,168,67,0.25), rgba(240,199,94,0.15)) !important;
+  box-shadow: 0 0 30px rgba(212,168,67,0.35);
+  animation: winPulse 1.5s ease-in-out infinite;
+}
+@keyframes winPulse {
+  0%, 100% { box-shadow: 0 0 20px rgba(212,168,67,0.3); }
+  50% { box-shadow: 0 0 40px rgba(240,199,94,0.5); }
+}
+.person-card.lost {
+  opacity: 0.5;
+}
+.person-card .name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+.person-card .status-icon {
+  font-size: 22px;
+  margin-top: 2px;
+}
+.person-card .status-text {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+.person-card.won .status-text {
+  color: var(--gold-light);
+  font-weight: 600;
+}
+
+/* ===== Draw Button ===== */
+.draw-section {
+  text-align: center;
+  padding: 8px 0;
+}
+.draw-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 80%;
+  max-width: 280px;
+  height: 56px;
+  border: none;
+  border-radius: 28px;
+  background: linear-gradient(135deg, #c0392b, #e74c3c);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+  box-shadow: 0 4px 20px rgba(192,57,43,0.4);
+  -webkit-tap-highlight-color: transparent;
+}
+.draw-btn:active {
+  transform: scale(0.95);
+}
+.draw-btn:disabled {
+  opacity: 0.4;
+  transform: none;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.draw-btn.shaking {
+  animation: shake 0.6s ease-in-out;
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  10% { transform: translateX(-6px) rotate(-2deg); }
+  20% { transform: translateX(6px) rotate(2deg); }
+  30% { transform: translateX(-8px) rotate(-3deg); }
+  40% { transform: translateX(8px) rotate(3deg); }
+  50% { transform: translateX(-5px) rotate(-1deg); }
+  60% { transform: translateX(5px) rotate(1deg); }
+  70% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+  90% { transform: translateX(-1px); }
+}
+
+/* ===== Result Overlay ===== */
+.result-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.4s;
+}
+.result-overlay.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.result-dialog {
+  background: var(--bg);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 24px;
+  padding: 32px 24px;
+  text-align: center;
+  width: 85%;
+  max-width: 340px;
+  animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes popIn {
+  0% { transform: scale(0.5); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.result-icon {
+  font-size: 64px;
+  display: block;
+  animation: bounceIn 0.6s ease-out;
+}
+@keyframes bounceIn {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.2); }
+  70% { transform: scale(0.9); }
+  100% { transform: scale(1); }
+}
+.result-text {
+  font-size: 22px;
+  font-weight: 700;
+  margin: 16px 0 8px;
+}
+.result-text.won { color: var(--gold-light); }
+.result-text.lost { color: var(--text-dim); }
+.result-sub {
+  font-size: 14px;
+  color: var(--text-dim);
+  margin-bottom: 24px;
+  line-height: 1.6;
+}
+.result-close {
+  width: 100%;
+  height: 48px;
+  border: 1px solid rgba(255,255,255,0.15);
+  border-radius: 24px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ===== Confetti ===== */
+.confetti-container {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 101;
+}
+.confetti-piece {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  animation: confettiFall linear forwards;
+}
+@keyframes confettiFall {
+  0% { transform: translateY(-100px) rotate(0deg); opacity: 1; }
+  100% { transform: translateY(105vh) rotate(720deg); opacity: 0; }
+}
+
+/* ===== Info bar ===== */
+.info-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  background: var(--card);
+  border-radius: 24px;
+  font-size: 13px;
+  color: var(--text-dim);
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.info-bar .highlight {
+  color: var(--gold-light);
+  font-weight: 700;
+  font-size: 16px;
+}
+.info-bar .divider {
+  width: 1px;
+  height: 16px;
+  background: rgba(255,255,255,0.1);
+}
+
+/* ===== Toast ===== */
+.toast {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--gold);
+  color: #1a0a0a;
+  padding: 12px 24px;
+  border-radius: 24px;
+  font-size: 14px;
+  font-weight: 600;
+  z-index: 200;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.toast.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* ===== Responsive ===== */
+@media (min-width: 420px) {
+  .participants-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+@media (max-width: 340px) {
+  .participants-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .person-card .name { font-size: 12px; }
+  .header h1 { font-size: 24px; }
+}
+
+/* ===== Mode switching ===== */
+.mode { display: none; }
+.mode.active { display: flex; flex-direction: column; gap: 16px; }
+
+/* Share hint */
+.share-hint {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-dim);
+  padding: 8px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- ====== CREATE MODE ====== -->
+  <div class="mode active" id="createMode">
+    <div class="header">
+      <span class="icon">🎋</span>
+      <h1>抽签</h1>
+      <p class="sub">创建你的专属抽签，分享给朋友们</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">⚙️ 抽签设置</div>
+
+      <div class="form-group">
+        <label class="form-label">🎯 中签人数</label>
+        <div class="num-stepper">
+          <button onclick="adjustWinCount(-1)" aria-label="减少">−</button>
+          <div class="num-display" id="winCountDisplay">1</div>
+          <button onclick="adjustWinCount(1)" aria-label="增加">+</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">👥 参与人员姓名</label>
+        <textarea class="name-input" id="nameInput"
+          placeholder="输入姓名，用换行、逗号或空格分隔&#10;例如：&#10;小王&#10;小李&#10;小张"
+        ></textarea>
+        <div class="tags-preview" id="tagsPreview"></div>
+        <div style="font-size:11px;color:var(--text-dim);margin-top:6px;" id="nameCount">
+          已输入 <span style="color:var(--gold-light);">0</span> 人
+        </div>
+      </div>
+    </div>
+
+    <button class="btn-primary" id="createBtn" onclick="createDraw()">
+      ✨ 创建抽签
+    </button>
+    <div class="share-hint">创建后将生成分享链接</div>
+  </div>
+
+  <!-- ====== PARTICIPATE MODE ====== -->
+  <div class="mode" id="participateMode">
+    <div class="header">
+      <span class="icon">🎋</span>
+      <h1>抽签</h1>
+    </div>
+
+    <div class="info-bar" id="infoBar"></div>
+
+    <div class="card">
+      <div class="card-title">👥 参与人员 <span style="font-size:11px;color:var(--text-dim);font-weight:400;">— 点击选择你的身份</span></div>
+      <div class="participants-grid" id="participantsGrid"></div>
+    </div>
+
+    <div class="draw-section">
+      <button class="draw-btn" id="drawBtn" disabled onclick="startDraw()">
+        🎋 抽 签
+      </button>
+      <div style="font-size:12px;color:var(--text-dim);margin-top:8px;" id="drawHint">
+        请先选择你的身份
+      </div>
+    </div>
+
+    <button class="btn-secondary" onclick="copyLink()">
+      🔗 复制链接分享给朋友
+    </button>
+    <button class="btn-secondary" style="border-color:rgba(255,255,255,0.1);color:var(--text-dim);" onclick="resetParticipate()">
+      🔄 重新选择身份
+    </button>
+  </div>
+</div>
+
+<!-- Result overlay -->
+<div class="result-overlay" id="resultOverlay">
+  <div class="result-dialog" id="resultDialog"></div>
+</div>
+
+<!-- Confetti -->
+<div class="confetti-container" id="confettiContainer"></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ===== GLOBAL STATE =====
+let drawData = null;       // { p: names[], w: winnerIndices[] }
+let selectedPerson = null; // index
+let drawnResults = {};     // { index: true/false } — localStorage backed
+let winCount = 1;
+
+// ===== ENCODING =====
+function encodeData(data) {
+  const json = JSON.stringify(data);
+  const bytes = new TextEncoder().encode(json);
+  const binary = String.fromCharCode(...bytes);
+  return btoa(binary);
+}
+function decodeData(encoded) {
+  const binary = atob(encoded);
+  const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+  const json = new TextDecoder().decode(bytes);
+  return JSON.parse(json);
+}
+
+// ===== INIT =====
+(function init() {
+  const hash = window.location.hash.slice(1);
+  if (hash) {
+    try {
+      drawData = decodeData(hash);
+      if (!drawData.p || !Array.isArray(drawData.p) || !Array.isArray(drawData.w)) {
+        throw new Error('Invalid data');
+      }
+      loadParticipateMode();
+    } catch(e) {
+      console.error('Failed to parse draw data:', e);
+      document.getElementById('createMode').classList.add('active');
+    }
+  }
+
+  // Init create mode UI
+  updateTagsPreview();
+  document.getElementById('nameInput').addEventListener('input', updateTagsPreview);
+})();
+
+// ===== Create Mode =====
+function adjustWinCount(delta) {
+  winCount = Math.max(1, winCount + delta);
+  document.getElementById('winCountDisplay').textContent = winCount;
+  updateTagsPreview();
+}
+
+function updateTagsPreview() {
+  const raw = document.getElementById('nameInput').value;
+  const names = parseNames(raw);
+  const container = document.getElementById('tagsPreview');
+  const countEl = document.getElementById('nameCount');
+
+  container.innerHTML = names.map(n =>
+    `<span class="tag">${escapeHTML(n)}</span>`
+  ).join('');
+
+  countEl.innerHTML = `已输入 <span style="color:var(--gold-light);">${names.length}</span> 人`;
+
+  // Validate
+  const btn = document.getElementById('createBtn');
+  if (names.length >= 2 && winCount < names.length) {
+    btn.disabled = false;
+  } else {
+    btn.disabled = true;
+  }
+}
+
+function parseNames(raw) {
+  return raw
+    .split(/[,，\s\n\r]+/)
+    .map(s => s.trim())
+    .filter(s => s.length > 0);
+}
+
+function createDraw() {
+  const names = parseNames(document.getElementById('nameInput').value);
+
+  if (names.length < 2) {
+    showToast('⚠️ 至少需要2位参与人员');
+    return;
+  }
+  if (winCount >= names.length) {
+    showToast('⚠️ 中签人数不能 ≥ 参与人数');
+    return;
+  }
+  if (winCount < 1) {
+    showToast('⚠️ 中签人数至少为1');
+    return;
+  }
+
+  // Randomly pick winners
+  const winnerIndices = pickRandomWinners(names.length, winCount);
+
+  // Build data
+  drawData = {
+    p: names,
+    w: winnerIndices
+  };
+
+  // Encode to hash
+  window.location.hash = '#' + encodeData(drawData);
+
+  // Clear any existing drawn results
+  localStorage.removeItem('draw_results_' + hashKey());
+
+  loadParticipateMode();
+}
+
+function pickRandomWinners(total, count) {
+  // Fisher-Yates partial shuffle
+  const arr = Array.from({ length: total }, (_, i) => i);
+  for (let i = arr.length - 1; i > arr.length - 1 - count; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr.slice(arr.length - count).sort((a, b) => a - b);
+}
+
+// ===== Participate Mode =====
+function hashKey() {
+  return window.location.hash.slice(1).substring(0, 20);
+}
+
+function loadParticipateMode() {
+  document.getElementById('createMode').classList.remove('active');
+  document.getElementById('participateMode').classList.add('active');
+
+  // Load drawn results from localStorage
+  const stored = localStorage.getItem('draw_results_' + hashKey());
+  drawnResults = stored ? JSON.parse(stored) : {};
+
+  // Info bar
+  document.getElementById('infoBar').innerHTML = `
+    <span>👥 <span class="highlight">${drawData.p.length}</span> 人参与</span>
+    <span class="divider"></span>
+    <span>🎯 <span class="highlight">${drawData.w.length}</span> 人中签</span>
+  `;
+
+  renderParticipants();
+  updateDrawButton();
+
+  // Scroll to top
+  window.scrollTo({ top: 0 });
+}
+
+function renderParticipants() {
+  const grid = document.getElementById('participantsGrid');
+  const winners = new Set(drawData.w);
+
+  grid.innerHTML = drawData.p.map((name, i) => {
+    let statusClass = '';
+    let statusIcon = '';
+    let statusText = '待抽签';
+
+    // If this person has been drawn (by anyone on this device)
+    if (drawnResults[i] !== undefined) {
+      const isWinner = winners.has(i);
+      // The drawn result should match the predetermined winner
+      // But we trust the draw logic to be consistent
+      if (isWinner) {
+        statusClass = 'won';
+        statusIcon = '🏆';
+        statusText = '中签！';
+      } else {
+        statusClass = 'lost';
+        statusIcon = '🌸';
+        statusText = '未中';
+      }
+    } else {
+      statusIcon = '❓';
+    }
+
+    if (i === selectedPerson && !drawnResults[i]) {
+      statusClass += ' selected';
+    }
+
+    return `
+      <div class="person-card ${statusClass}" onclick="selectPerson(${i})" data-index="${i}">
+        <span class="name">${escapeHTML(name)}</span>
+        <span class="status-icon">${statusIcon}</span>
+        <span class="status-text">${statusText}</span>
+      </div>
+    `;
+  }).join('');
+}
+
+function selectPerson(index) {
+  if (drawnResults[index] !== undefined) {
+    // Already drawn — just show result for this person (neutral view)
+    const winners = new Set(drawData.w);
+    showPersonResult(index, winners.has(index));
+    return;
+  }
+
+  selectedPerson = index;
+  renderParticipants();
+  updateDrawButton();
+}
+
+function updateDrawButton() {
+  const btn = document.getElementById('drawBtn');
+  const hint = document.getElementById('drawHint');
+
+  if (selectedPerson !== null && drawnResults[selectedPerson] === undefined) {
+    btn.disabled = false;
+    hint.textContent = `已选择：${drawData.p[selectedPerson]} — 点击抽签`;
+  } else if (selectedPerson === null) {
+    btn.disabled = true;
+    hint.textContent = '请先选择你的身份';
+  } else {
+    btn.disabled = true;
+    hint.textContent = '你已经抽过签了';
+  }
+}
+
+function startDraw() {
+  if (selectedPerson === null) return;
+  if (drawnResults[selectedPerson] !== undefined) return;
+
+  const btn = document.getElementById('drawBtn');
+  btn.classList.add('shaking');
+  btn.textContent = '🎋 摇签中...';
+  btn.disabled = true;
+
+  // Simulate shake animation then reveal
+  setTimeout(() => {
+    btn.classList.remove('shaking');
+
+    const winners = new Set(drawData.w);
+    const isWinner = winners.has(selectedPerson);
+
+    // Save result
+    drawnResults[selectedPerson] = isWinner;
+    localStorage.setItem('draw_results_' + hashKey(), JSON.stringify(drawnResults));
+
+    // Update UI
+    renderParticipants();
+    updateDrawButton();
+
+    // Show result overlay
+    showMyResult(isWinner);
+
+    // Confetti if won
+    if (isWinner) {
+      spawnConfetti();
+    }
+
+    btn.textContent = '🎋 抽 签';
+  }, 1200);
+}
+
+function showMyResult(isWinner) {
+  const overlay = document.getElementById('resultOverlay');
+  const dialog = document.getElementById('resultDialog');
+  const name = drawData.p[selectedPerson];
+
+  if (isWinner) {
+    dialog.innerHTML = `
+      <span class="result-icon">🏆</span>
+      <div class="result-text won">🎉 恭喜中签！</div>
+      <div class="result-sub">
+        <strong style="color:var(--gold-light);">${escapeHTML(name)}</strong>
+        <br>你被抽中啦！好运来啦～
+      </div>
+      <button class="result-close" onclick="closeResult()">👌 知道了</button>
+    `;
+  } else {
+    dialog.innerHTML = `
+      <span class="result-icon">🌸</span>
+      <div class="result-text lost">很遗憾，未中签</div>
+      <div class="result-sub">
+        <strong>${escapeHTML(name)}</strong>
+        <br>这次运气差一点，下次一定！
+      </div>
+      <button class="result-close" onclick="closeResult()">😔 好吧</button>
+    `;
+  }
+  overlay.classList.add('show');
+}
+
+function showPersonResult(index, isWinner) {
+  const overlay = document.getElementById('resultOverlay');
+  const dialog = document.getElementById('resultDialog');
+  const name = drawData.p[index];
+
+  if (isWinner) {
+    dialog.innerHTML = `
+      <span class="result-icon">🏆</span>
+      <div class="result-text won">中签！</div>
+      <div class="result-sub">
+        <strong style="color:var(--gold-light);">${escapeHTML(name)}</strong>
+        <br>已被抽中！好运当头～
+      </div>
+      <button class="result-close" onclick="closeResult()">👌 知道了</button>
+    `;
+  } else {
+    dialog.innerHTML = `
+      <span class="result-icon">🌸</span>
+      <div class="result-text lost">未中签</div>
+      <div class="result-sub">
+        <strong>${escapeHTML(name)}</strong>
+        <br>这次没有抽中～
+      </div>
+      <button class="result-close" onclick="closeResult()">👌 知道了</button>
+    `;
+  }
+  overlay.classList.add('show');
+}
+
+function closeResult() {
+  document.getElementById('resultOverlay').classList.remove('show');
+  // Re-render to show all states
+  renderParticipants();
+}
+
+// ===== Confetti =====
+function spawnConfetti() {
+  const container = document.getElementById('confettiContainer');
+  const colors = ['#F0C75E', '#D4A843', '#e74c3c', '#f39c12', '#e8e0d0', '#FFD700', '#FF6347'];
+
+  for (let i = 0; i < 60; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + '%';
+    piece.style.top = -(Math.random() * 20 + 5) + 'px';
+    piece.style.width = (Math.random() * 8 + 6) + 'px';
+    piece.style.height = (Math.random() * 8 + 6) + 'px';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.animationDuration = (Math.random() * 2 + 2) + 's';
+    piece.style.animationDelay = Math.random() * 0.8 + 's';
+    piece.style.borderRadius = Math.random() > 0.5 ? '50%' : '2px';
+    container.appendChild(piece);
+
+    // Clean up
+    setTimeout(() => piece.remove(), 3500);
+  }
+}
+
+// ===== Share =====
+function copyLink() {
+  const url = window.location.href;
+
+  if (navigator.share) {
+    navigator.share({
+      title: '🎋 来抽签！',
+      text: `来参与抽签吧！${drawData.p.length}人参与，${drawData.w.length}人中签`,
+      url: url
+    }).catch(() => {
+      fallbackCopy(url);
+    });
+  } else {
+    fallbackCopy(url);
+  }
+}
+
+function fallbackCopy(url) {
+  navigator.clipboard.writeText(url).then(() => {
+    showToast('✅ 链接已复制，分享给朋友吧！');
+  }).catch(() => {
+    // Fallback: show the URL
+    showToast('📋 请手动复制浏览器地址栏链接');
+  });
+}
+
+// ===== Reset =====
+function resetParticipate() {
+  selectedPerson = null;
+  drawnResults = {};
+  localStorage.removeItem('draw_results_' + hashKey());
+  renderParticipants();
+  updateDrawButton();
+  document.getElementById('drawHint').textContent = '请先选择你的身份';
+}
+
+// ===== Toast =====
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  setTimeout(() => toast.classList.remove('show'), 2000);
+}
+
+// ===== Utils =====
+function escapeHTML(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+// Utils
+</script>
+
+</body>
+</html>
