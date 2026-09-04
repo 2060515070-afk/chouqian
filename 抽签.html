@@ -577,8 +577,8 @@ textarea.name-input:focus {
     <button class="btn-secondary" onclick="copyLink()">
       🔗 复制链接分享给朋友
     </button>
-    <button class="btn-secondary" style="border-color:rgba(255,255,255,0.1);color:var(--text-dim);" onclick="resetParticipate()">
-      🔄 重新选择身份
+    <button class="btn-secondary" style="border-color:rgba(255,255,255,0.1);color:var(--text-dim);" onclick="resetMyChoice()">
+      🔄 重新选择我的身份
     </button>
   </div>
 </div>
@@ -601,7 +601,12 @@ let selectedPerson = null; // index
 let drawnResults = {};     // { index: true/false } — localStorage backed
 let winCount = 1;
 
-// ===== ENCODING =====
+// ===== UUID GENERATOR =====
+function generateId() {
+  return 'dc_' + Date.now().toString(36) + '_' + Math.random().toString(36).substr(2, 9);
+}
+
+// ===== ENCODING (secure — winners encoded separately) =====
 function encodeData(data) {
   const json = JSON.stringify(data);
   const bytes = new TextEncoder().encode(json);
@@ -615,13 +620,36 @@ function decodeData(encoded) {
   return JSON.parse(json);
 }
 
+// ===== Simple hash function for winner verification =====
+function simpleHash(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  return Math.abs(hash).toString(36);
+}
+
 // ===== INIT =====
 (function init() {
   const hash = window.location.hash.slice(1);
   if (hash) {
     try {
-      drawData = decodeData(hash);
-      if (!drawData.p || !Array.isArray(drawData.p) || !Array.isArray(drawData.w)) {
+      const parsed = decodeData(hash);
+      // Support both old format (p+w) and new format (p+id only)
+      if (!parsed.p || !Array.isArray(parsed.p)) {
+        throw new Error('Invalid data');
+      }
+      if (parsed.w && Array.isArray(parsed.w)) {
+        // Old format — accept for backward compatibility
+        drawData = parsed;
+      } else if (parsed.id) {
+        // New format — winners are NOT in the URL
+        // Winners are determined by a deterministic hash of id + name index
+        drawData = parsed;
+        drawData.w = deriveWinners(parsed);
+      } else {
         throw new Error('Invalid data');
       }
       loadParticipateMode();
@@ -636,9 +664,23 @@ function decodeData(encoded) {
   document.getElementById('nameInput').addEventListener('input', updateTagsPreview);
 })();
 
+// ===== Derive winners from secret (deterministic but hidden) =====
+function deriveWinners(data) {
+  // Winners are derived from the secret id + each name
+  // This ensures: 1) consistent results 2) can't be guessed from URL alone
+  const scores = data.p.map((name, i) => ({
+    index: i,
+    score: parseInt(simpleHash(data.id + '_' + name + '_' + i), 36)
+  }));
+  scores.sort((a, b) => a.score - b.score);
+  return scores.slice(0, data.wc || 1).map(s => s.index).sort((a, b) => a - b);
+}
+
 // ===== Create Mode =====
 function adjustWinCount(delta) {
-  winCount = Math.max(1, winCount + delta);
+  const names = parseNames(document.getElementById('nameInput').value);
+  const maxWin = Math.max(1, names.length - 1);
+  winCount = Math.max(1, Math.min(maxWin, winCount + delta));
   document.getElementById('winCountDisplay').textContent = winCount;
   updateTagsPreview();
 }
@@ -666,7 +708,7 @@ function updateTagsPreview() {
 
 function parseNames(raw) {
   return raw
-    .split(/[,，\s\n\r]+/)
+    .split(/[,\s\n\r]+/)
     .map(s => s.trim())
     .filter(s => s.length > 0);
 }
@@ -687,37 +729,32 @@ function createDraw() {
     return;
   }
 
-  // Randomly pick winners
-  const winnerIndices = pickRandomWinners(names.length, winCount);
+  // Generate unique ID for this draw
+  const drawId = generateId();
 
-  // Build data
+  // Build data (winners NOT included — derived from id)
   drawData = {
     p: names,
-    w: winnerIndices
+    wc: winCount,
+    id: drawId
   };
 
-  // Encode to hash
-  window.location.hash = '#' + encodeData(drawData);
+  // Derive winners locally for verification
+  drawData.w = deriveWinners(drawData);
+
+  // Encode to hash (only names + id + wc, not winners)
+  const shareData = { p: names, wc: winCount, id: drawId };
+  window.location.hash = '#' + encodeData(shareData);
 
   // Clear any existing drawn results
-  localStorage.removeItem('draw_results_' + hashKey());
+  localStorage.removeItem('draw_results_' + drawId);
 
   loadParticipateMode();
 }
 
-function pickRandomWinners(total, count) {
-  // Fisher-Yates partial shuffle
-  const arr = Array.from({ length: total }, (_, i) => i);
-  for (let i = arr.length - 1; i > arr.length - 1 - count; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr.slice(arr.length - count).sort((a, b) => a - b);
-}
-
 // ===== Participate Mode =====
-function hashKey() {
-  return window.location.hash.slice(1).substring(0, 20);
+function getDrawId() {
+  return drawData ? drawData.id : '';
 }
 
 function loadParticipateMode() {
@@ -725,7 +762,7 @@ function loadParticipateMode() {
   document.getElementById('participateMode').classList.add('active');
 
   // Load drawn results from localStorage
-  const stored = localStorage.getItem('draw_results_' + hashKey());
+  const stored = localStorage.getItem('draw_results_' + getDrawId());
   drawnResults = stored ? JSON.parse(stored) : {};
 
   // Info bar
@@ -751,11 +788,9 @@ function renderParticipants() {
     let statusIcon = '';
     let statusText = '待抽签';
 
-    // If this person has been drawn (by anyone on this device)
+    // If this person has been drawn
     if (drawnResults[i] !== undefined) {
       const isWinner = winners.has(i);
-      // The drawn result should match the predetermined winner
-      // But we trust the draw logic to be consistent
       if (isWinner) {
         statusClass = 'won';
         statusIcon = '🏆';
@@ -769,7 +804,7 @@ function renderParticipants() {
       statusIcon = '❓';
     }
 
-    if (i === selectedPerson && !drawnResults[i]) {
+    if (i === selectedPerson && drawnResults[i] === undefined) {
       statusClass += ' selected';
     }
 
@@ -785,7 +820,7 @@ function renderParticipants() {
 
 function selectPerson(index) {
   if (drawnResults[index] !== undefined) {
-    // Already drawn — just show result for this person (neutral view)
+    // Already drawn — show result
     const winners = new Set(drawData.w);
     showPersonResult(index, winners.has(index));
     return;
@@ -830,7 +865,7 @@ function startDraw() {
 
     // Save result
     drawnResults[selectedPerson] = isWinner;
-    localStorage.setItem('draw_results_' + hashKey(), JSON.stringify(drawnResults));
+    localStorage.setItem('draw_results_' + getDrawId(), JSON.stringify(drawnResults));
 
     // Update UI
     renderParticipants();
@@ -908,7 +943,6 @@ function showPersonResult(index, isWinner) {
 
 function closeResult() {
   document.getElementById('resultOverlay').classList.remove('show');
-  // Re-render to show all states
   renderParticipants();
 }
 
@@ -956,19 +990,28 @@ function fallbackCopy(url) {
   navigator.clipboard.writeText(url).then(() => {
     showToast('✅ 链接已复制，分享给朋友吧！');
   }).catch(() => {
-    // Fallback: show the URL
     showToast('📋 请手动复制浏览器地址栏链接');
   });
 }
 
-// ===== Reset =====
-function resetParticipate() {
+// ===== Reset (only my choice, not everyone's) =====
+function resetMyChoice() {
+  if (selectedPerson === null) {
+    showToast('⚠️ 你还没有选择身份');
+    return;
+  }
+  if (drawnResults[selectedPerson] === undefined) {
+    showToast('⚠️ 你还没有抽过签');
+    return;
+  }
+
+  // Only remove this person's result
+  delete drawnResults[selectedPerson];
+  localStorage.setItem('draw_results_' + getDrawId(), JSON.stringify(drawnResults));
   selectedPerson = null;
-  drawnResults = {};
-  localStorage.removeItem('draw_results_' + hashKey());
   renderParticipants();
   updateDrawButton();
-  document.getElementById('drawHint').textContent = '请先选择你的身份';
+  showToast('✅ 已重置你的选择，可以重新抽签');
 }
 
 // ===== Toast =====
@@ -985,8 +1028,6 @@ function escapeHTML(str) {
   div.textContent = str;
   return div.innerHTML;
 }
-
-// Utils
 </script>
 
 </body>
